@@ -1,0 +1,124 @@
+-- Ortadaki Sandalyelere Oturma GUI (Siyah Tasarım)
+-- Bu scripti StarterGui > ScreenGui > LocalScript içine ekleyin
+
+local Players = game:GetService("Players")
+local player = Players.LocalPlayer
+
+-- GUI oluştur
+local screenGui = Instance.new("ScreenGui")
+screenGui.ResetOnSpawn = false
+screenGui.Parent = player:WaitForChild("PlayerGui")
+
+-- Sit Chairs butonu (sol üstte)
+local sitButton = Instance.new("TextButton")
+sitButton.Name = "SitButton"
+sitButton.Size = UDim2.new(0, 200, 0, 60)
+sitButton.Position = UDim2.new(0, 20, 0, 20) -- Sol üst köşe
+sitButton.BackgroundColor3 = Color3.fromRGB(30, 30, 30) -- Siyah
+sitButton.BorderSizePixel = 0
+sitButton.Text = "Sit Chairs"
+sitButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+sitButton.TextSize = 24
+sitButton.Font = Enum.Font.GothamBold
+sitButton.Parent = screenGui
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 10)
+corner.Parent = sitButton
+
+-- Ortadaki sandalyelerin merkez noktasını otomatik bul
+local function findCenterOfChairs()
+	local chairs = {}
+	
+	for _, obj in pairs(workspace:GetDescendants()) do
+		if obj:IsA("Seat") then
+			table.insert(chairs, obj)
+		end
+	end
+	
+	if #chairs == 0 then
+		return nil
+	end
+	
+	local sumX, sumY, sumZ = 0, 0, 0
+	for _, chair in pairs(chairs) do
+		sumX = sumX + chair.Position.X
+		sumY = sumY + chair.Position.Y
+		sumZ = sumZ + chair.Position.Z
+	end
+	
+	local centerX = sumX / #chairs
+	local centerY = sumY / #chairs
+	local centerZ = sumZ / #chairs
+	
+	return Vector3.new(centerX, centerY, centerZ)
+end
+
+-- Sandalyeye otur (Düzeltilmiş)
+local function sitOnSpawnChair()
+	local character = player.Character
+	if not character then return end
+	
+	local humanoidRootPart = character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character:FindFirstChild("Humanoid")
+	if not humanoidRootPart or not humanoid then return end
+	
+	-- Sandalyelerin merkez noktasını bul
+	local centerPoint = findCenterOfChairs()
+	if not centerPoint then
+		print("Sandalye bulunamadı!")
+		return
+	end
+	
+	local nearestChair = nil
+	local nearestDistance = math.huge
+	
+	-- Merkez noktaya yakın ve BOŞ sandalyeleri bul
+	for _, obj in pairs(workspace:GetDescendants()) do
+		if obj:IsA("Seat") and not obj.Occupant then -- Boş sandalye kontrolü
+			local distanceFromCenter = (obj.Position - centerPoint).Magnitude
+			
+			if distanceFromCenter <= 100 then
+				local distanceToPlayer = (obj.Position - humanoidRootPart.Position).Magnitude
+				
+				if distanceToPlayer < nearestDistance then
+					nearestDistance = distanceToPlayer
+					nearestChair = obj
+				end
+			end
+		end
+	end
+	
+	-- Sandalyeye ışınlan ve otur
+	if nearestChair then
+		-- Karakteri sandalyenin üzerine ışınla
+		humanoidRootPart.CFrame = nearestChair.CFrame + Vector3.new(0, 2, 0)
+		
+		-- Kısa bir bekleme
+		wait(0.1)
+		
+		-- Humanoid'i oturtur
+		humanoid.Sit = true
+		
+		-- Sandalyeyi işgal et
+		nearestChair:Sit(humanoid)
+		
+		print("Sandalyeye oturuldu: " .. nearestChair.Name)
+	else
+		print("Boş sandalye bulunamadı!")
+	end
+end
+
+-- Butona tıklandığında
+sitButton.MouseButton1Click:Connect(function()
+	sitOnSpawnChair()
+end)
+
+-- Hover efekti (koyu gri)
+sitButton.MouseEnter:Connect(function()
+	sitButton.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+end)
+
+sitButton.MouseLeave:Connect(function()
+	sitButton.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+end)
